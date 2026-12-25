@@ -12,7 +12,10 @@
 #include <QValueAxis>
 #include <QPushButton>
 #include <QPieSeries>
-
+#include <QStackedBarSeries>
+#include <QPercentBarSeries>
+#include <QSplineSeries>
+#include <QScatterSeries>
 #include "universaldata.h"
 
 MainWindow::MainWindow(QWidget *parent)
@@ -115,6 +118,10 @@ void MainWindow::surveyData()
     }
 
     auto root = theSurveyModel->invisibleRootItem();
+    if (root->hasChildren())
+    {
+        root->removeRows(0, root->rowCount());
+    }
     for (int i = 0; i < scoreLevels.size(); ++i)
     {
         QList<QStandardItem*> row;
@@ -144,7 +151,6 @@ void MainWindow::iniBarChart()
 void MainWindow::buildBarChart()
 {
     // 构造柱状图
-
     QChartView *curView = ui->barChartView;
     QChart *chart = curView->chart();
 
@@ -293,32 +299,221 @@ void MainWindow::buildPieChart()
 
 void MainWindow::iniStackedBar()
 {
+    QChart *chart = new QChart{};
+    chart->setTitle("StackBar 演示");
+    chart->setAnimationDuration(QChart::SeriesAnimations);
 
+    auto curView = ui->stackBarView;
+    curView->setChart(chart);
+    curView->setRenderHint(QPainter::Antialiasing);
+    buildStackedBar();
 }
 
 void MainWindow::buildStackedBar()
 {
+    // 绘制叠加柱状图
+    QChart *chart =ui->stackBarView->chart();
+    chart->removeAllSeries();
+    auto horizontalAxes = chart->axes(Qt::Horizontal);
+    for (const auto &axis : horizontalAxes)
+    {
+        chart->removeAxis(axis);
+    }
+    auto verticalAxes = chart->axes(Qt::Vertical);
+    for (const auto &axis : verticalAxes)
+    {
+        chart->removeAxis(axis);
+    }
+    // 创建三门课程的数据集
+    QBarSet *setMath = new QBarSet(theModel->horizontalHeaderItem(colNoMath)->text());
+    QBarSet *setChinese = new QBarSet(theModel->horizontalHeaderItem(colNoChinese)->text());
+    QBarSet *setEnglish = new QBarSet(theModel->horizontalHeaderItem(colNoEnglish)->text());
+
+    for (int i = 0; i < theModel->rowCount(); ++i)
+    {
+        // 添加分数据到数据集中
+        setMath->append(theModel->item(i, colNoMath)->text().toInt());
+        setChinese->append(theModel->item(i, colNoChinese)->text().toInt());
+        setEnglish->append(theModel->item(i, colNoEnglish)->text().toInt());
+    }
+    // 创建 QStackedBarSeries 对象并添加数据集
+    QStackedBarSeries *series = new QStackedBarSeries{};
+    series->append(setMath);
+    series->append(setChinese);
+    series->append(setEnglish);
+
+    series->setLabelsVisible(true); // 显示每段的标签
+    chart->addSeries(series);
+    // 创建横轴
+    QStringList categories;
+    for (int i = 0; i <theModel->rowCount(); ++i)
+    {
+        categories << theModel->item(i, colNoName)->text();
+    }
+    QBarCategoryAxis *axisX = new QBarCategoryAxis{};
+    axisX->append(categories);
+    chart->addAxis(axisX, Qt::AlignBottom);
+    axisX->setRange(categories.at(0), categories.at(categories.count() -1));
+    series->attachAxis(axisX);
+
+    // 数据坐标轴，作为纵轴
+    QValueAxis *axisY = new QValueAxis{};
+    axisY->setRange(0, 300);
+    axisY->setTitleText("总分");
+    axisY->setTickCount(6);
+    axisY->setLabelFormat("%.0f");
+    chart->addAxis(axisY, Qt::AlignLeft);
+    series->attachAxis(axisY);
 
 }
 
 void MainWindow::iniPercentBar()
 {
+    QChart *chart = new QChart{};
+    chart->setTitle("PercentBar 演示");
+    chart->setAnimationDuration(QChart::SeriesAnimations);
 
+    ui->percentBarView->setChart(chart);
+    ui->percentBarView->setRenderHint(QPainter::Antialiasing);
+    buildPercentBar();
 }
 
-void MainWindow::builPercentBar()
+void MainWindow::buildPercentBar()
 {
+    // 绘制百分比柱状图
+    QChart *chart = ui->percentBarView->chart();
+    chart->removeAllSeries();
+    auto horizontalAxes = chart->axes(Qt::Horizontal);
+    for (const auto &axis : horizontalAxes)
+    {
+        chart->removeAxis(axis);
+    }
+    auto verticalAxes = chart->axes(Qt::Vertical);
+    for (const auto &axis : verticalAxes)
+    {
+        chart->removeAxis(axis);
+    }
 
+    QBarSet *setMath = new QBarSet(theModel->horizontalHeaderItem(colNoMath)->text());
+    QBarSet *setChinese = new QBarSet(theModel->horizontalHeaderItem(colNoChinese)->text());
+    QBarSet *setEnglish = new QBarSet(theModel->horizontalHeaderItem(colNoEnglish)->text());
+
+    QStringList categories;
+    auto root = theSurveyModel->invisibleRootItem();
+    for (int i = 0; i < root->rowCount(); ++i)
+    {
+        categories << theSurveyModel->data(theSurveyModel->index(i, 0, root->index())).toString();
+        setMath->append(theSurveyModel->data(theSurveyModel->index(i, colNoMath)).toFloat());
+        setChinese->append(theSurveyModel->data(theSurveyModel->index(i, colNoChinese)).toFloat());
+        setEnglish->append(theSurveyModel->data(theSurveyModel->index(i, colNoEnglish)).toFloat());
+    }
+    QPercentBarSeries *series = new QPercentBarSeries{};
+    series->append(setMath);
+    series->append(setChinese);
+    series->append(setEnglish);
+    series->setLabelsVisible(true);
+    chart->addSeries(series);
+
+    QBarCategoryAxis *axisX = new QBarCategoryAxis();
+    axisX->append(categories);
+    chart->addAxis(axisX, Qt::AlignBottom);
+    axisX->setRange(categories.at(0), categories.at(categories.count() -1));
+    QValueAxis *axisY = new QValueAxis{};
+    axisY->setRange(0,100);
+    axisY->setTitleText("百分比");
+    axisY->setTickCount(6);
+    axisY->setLabelFormat("%.1f");
+    chart->addAxis(axisY, Qt::AlignLeft);
+
+    series->attachAxis(axisY);
+    series->attachAxis(axisX);
+
+    chart->legend()->setVisible(true);
+    chart->legend()->setAlignment(Qt::AlignRight);
 }
 
 void MainWindow::iniScatterChart()
 {
+    QChart *chart = new QChart{};
+    chart->setTitle("Scatter 演示");
+    chart->setAnimationDuration(QChart::SeriesAnimations);
 
+    QChartView *curView = ui->scatterView;
+    curView->setChart(chart);
+    curView->setRenderHint(QPainter::Antialiasing);
+    buildScatterChart();
 }
 
 void MainWindow::buildScatterChart()
 {
+    QChartView *curView = ui->scatterView;
+    QChart *chart = curView->chart();
 
+    chart->removeAllSeries();
+
+    auto horizontalAxes = chart->axes(Qt::Horizontal);
+    for (const auto &axis : horizontalAxes)
+    {
+        chart->removeAxis(axis);
+    }
+
+    auto verticalAxes = chart->axes(Qt::Vertical);
+    for (const auto &axis : verticalAxes)
+    {
+        chart->removeAxis(axis);
+    }
+
+    // 创建 3 个 QBarSet 数据集，从数据模型的表头获取 Name
+
+    QSplineSeries *line = new QSplineSeries{};
+    QScatterSeries *scatter = new QScatterSeries{};
+    line->setName(QString("spline"));
+    scatter->setName(QString("散点"));
+    QPen pen;
+    pen.setColor(Qt::red);
+    pen.setWidth(2);
+    line->setPen(pen);
+
+
+    for (int i = 0; i < theModel->rowCount(); ++i)
+    {
+        // 从数据模型获取数据
+
+        line->append(QPointF(i, theModel->item(i, colNoAverage)->text().toFloat()));
+        scatter->append(QPointF(i, theModel->item(i, colNoAverage)->text().toFloat()));
+    }
+    chart->addSeries(line);// 添加折线图序列
+    chart->addSeries(scatter);
+    // 用于横坐标的字符串序列（即学生姓名）
+    QStringList categories;
+    for (int i = 0; i < theModel->rowCount(); ++i)
+    {
+        categories << theModel->item(i, colNoName)->text();
+    }
+    // 用于柱状图的横坐标轴
+    QBarCategoryAxis *axisX = new QBarCategoryAxis{};
+    axisX->append(categories);
+    axisX->setRange(categories.at(0), categories.at(categories.count() -1));
+
+    chart->addAxis(axisX, Qt::AlignBottom);
+    line->attachAxis(axisX);
+    scatter->attachAxis(axisX);
+
+
+    // 数值型坐标轴作为纵坐标轴
+    QValueAxis *axisY = new QValueAxis{};
+    axisY->setRange(0, 100);
+    axisY->setTitleText("分数");
+    axisY->setTickCount(6);
+    axisY->setLabelFormat("%.0f");
+    chart->addAxis(axisY, Qt::AlignLeft);
+    line->attachAxis(axisY);
+    scatter->attachAxis(axisY);
+    chart->legend()->setVisible(true); // 显示图例
+    chart->legend()->setAlignment(Qt::AlignBottom);
+
+    scatter->setPointLabelsVisible(true);
+    scatter->setPointLabelsFormat(QString::asprintf("@yPoint"));
 }
 
 void MainWindow::on_itemChanged(QStandardItem *item)
@@ -339,6 +534,7 @@ void MainWindow::on_itemChanged(QStandardItem *item)
     avg = avg /3;
     aItem = theModel->item(rowNo, colNoAverage);
     aItem->setText(QString::asprintf("%.1f", avg));
+    surveyData();
 }
 
 void MainWindow::on_btnRefreshData_clicked()
@@ -360,5 +556,17 @@ void MainWindow::on_PieSliceHighlight(bool show)
     {
         slice->setExploded(show);
     }
+}
+
+
+void MainWindow::on_btnRefreshStackBarData_clicked()
+{
+    buildStackedBar();
+}
+
+
+void MainWindow::on_btnRefresePercentBarData_clicked()
+{
+    buildPercentBar();
 }
 

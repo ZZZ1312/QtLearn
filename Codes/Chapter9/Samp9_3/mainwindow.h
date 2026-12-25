@@ -34,7 +34,7 @@ private:
     void buildStackedBar();
 
     void iniPercentBar(); // 百分比柱状图
-    void builPercentBar();
+    void buildPercentBar();
 
     void iniScatterChart(); // 散点图
     void buildScatterChart();
@@ -48,6 +48,10 @@ private slots:
     void on_btnRefreashPieData_clicked();
 
     void on_PieSliceHighlight(bool show);
+
+    void on_btnRefreshStackBarData_clicked();
+
+    void on_btnRefresePercentBarData_clicked();
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
