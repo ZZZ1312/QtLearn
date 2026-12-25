@@ -74,7 +74,6 @@ void QWDialogPen::on_btnColor_clicked()
     int ret = dlg->exec();
     if (ret == QDialog::Accepted)
     {
-        dlg->getColor();
         setButtonColor(dlg->currentColor());
     }
 }
