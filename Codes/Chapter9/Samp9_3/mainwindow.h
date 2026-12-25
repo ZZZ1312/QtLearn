@@ -18,6 +18,7 @@ class MainWindow : public QMainWindow
 private:
     Ui::MainWindow *ui;
     QStandardItemModel* theModel;
+    QStandardItemModel* theSurveyModel;
 
 private:
     void iniData(); // 初始化数据
@@ -27,7 +28,7 @@ private:
     void buildBarChart(); // 构建柱状图
 
     void iniPieChart(); // 饼图
-    void buidlPieChart();
+    void buildPieChart();
 
     void iniStackedBar(); // 堆叠图
     void buildStackedBar();
@@ -43,6 +44,10 @@ private slots:
     void on_itemChanged(QStandardItem *item);
 
     void on_btnRefreshData_clicked();
+
+    void on_btnRefreashPieData_clicked();
+
+    void on_PieSliceHighlight(bool show);
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);

@@ -11,6 +11,7 @@
 #include <QBarCategoryAxis>
 #include <QValueAxis>
 #include <QPushButton>
+#include <QPieSeries>
 
 #include "universaldata.h"
 
@@ -22,7 +23,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->setupUi(this);
 
     theModel = new QStandardItemModel(iniDataRowCount, fixedColumnCount, this);
-
+    theSurveyModel = new QStandardItemModel(this);
 
     iniData();
     surveyData();
@@ -31,8 +32,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(theModel, SIGNAL(itemChanged(QStandardItem*)),
             this, SLOT(on_itemChanged(QStandardItem*)));
 
-
     ui->tableView->setModel(theModel);
+    ui->treeView->setModel(theSurveyModel);
 
     iniBarChart();
     buildBarChart();
@@ -79,6 +80,51 @@ void MainWindow::iniData()
 
 void MainWindow::surveyData()
 {
+    QStringList headerList;
+    headerList << "分数段" << "数学" << "语文" << "英语";
+    theSurveyModel->setHorizontalHeaderLabels(headerList);
+    QStringList scoreLevels;
+    scoreLevels << "60分以下" << "60-69分" << "70-79分" << "80-89分" << "90分以上";
+    QVector<QVector<int>> survey(scoreLevels.size(), QVector<int>(3, 0));
+
+    for (int i = 0; i < theModel->rowCount(); ++i)
+    {
+        int target = 0;
+        for (int j = colNoMath; j <= colNoEnglish; ++j)
+        {
+            int score = theModel->item(i,j)->text().toInt();
+            if (score < 60)
+            {
+                target = 0;
+            }else if (score >= 60 && score < 70)
+            {
+                target = 1;
+            }else if (score >= 70 && score < 80)
+            {
+                target = 2;
+            }
+            else if (score >= 80 && score < 90)
+            {
+                target = 3;
+            }else if (score >= 90)
+            {
+                target = 4;
+            }
+            survey[target][j - 1] += 1;
+        }
+    }
+
+    auto root = theSurveyModel->invisibleRootItem();
+    for (int i = 0; i < scoreLevels.size(); ++i)
+    {
+        QList<QStandardItem*> row;
+        row << new QStandardItem(scoreLevels[i]);
+        for (int j = 0; j < 3; ++j)
+        {
+            row << new QStandardItem(QString::asprintf("%d",survey[i][j]));
+        }
+        root->appendRow(row);
+    }
 
 }
 
@@ -92,7 +138,7 @@ void MainWindow::iniBarChart()
     QChartView *curView = ui->barChartView;
     curView->setChart(chart);
     curView->setRenderHint(QPainter::Antialiasing);
-
+    buildBarChart();
 }
 
 void MainWindow::buildBarChart()
@@ -181,12 +227,68 @@ void MainWindow::buildBarChart()
 
 void MainWindow::iniPieChart()
 {
+    QChart *chart = new QChart{};
+    chart->setTitle("PieChart 演示");
+    chart->setAnimationDuration(QChart::SeriesAnimations);
 
+    ui->pieChartView->setChart(chart);
+    ui->pieChartView->setRenderHint(QPainter::Antialiasing);
+
+    QStringList categories;
+    for (int i = colNoMath; i <= colNoEnglish; ++i)
+    {
+        categories << theModel->horizontalHeaderItem(i)->text();
+    }
+    ui->comboPieDataCategories->addItems(categories);
+
+    ui->spinHoleSize->setValue(0.2);
+    ui->spinPieSize->setValue(0.7);
+
+    // TODO: 添加Pie图的主题选择
+    buildPieChart();
 }
 
-void MainWindow::buidlPieChart()
+void MainWindow::buildPieChart()
 {
+    // 绘制饼图
+    QChart *chart = ui->pieChartView->chart();
+    chart->removeAllSeries();
+    int colNo = 1+ui->comboPieDataCategories->currentIndex();
+    QPieSeries *series = new QPieSeries{};
+    series->setHoleSize(ui->spinHoleSize->value()); // 饼图中间空心的大小
+    auto root = theSurveyModel->invisibleRootItem();
 
+    for (int i = 0; i < root->rowCount(); ++i)
+    {
+        QModelIndex labelIndex = theSurveyModel->index(i, 0, root->index());
+        auto label =  theSurveyModel->data(labelIndex).toString();
+        QModelIndex valueIndex = theSurveyModel->index(i, colNo, root->index());
+        auto value = theSurveyModel->data(valueIndex).toInt();
+        series->append(label, value);
+    }
+
+    QPieSlice *slice; // 饼图分块
+    for (int i = 0; i < root->rowCount(); ++i)
+    {
+        slice = series->slices().at(i); // 获取分块
+        slice->setLabel(slice->label() + QString::asprintf(": %.0f 人, %.1f%%",
+                                                           slice->value(), slice->percentage() * 100));
+        if (qFuzzyIsNull(slice->value()) || slice->percentage() < 0.01) { // 值≈0 或占比<1%
+            slice->setLabelVisible(false);
+        }else
+        {
+
+            slice->setLabelVisible(true);
+        }
+        connect(slice, SIGNAL(hovered(bool)),
+                this, SLOT(on_PieSliceHighlight(bool)));
+    }
+
+    slice->setExploded(true);
+    chart->addSeries(series);
+    chart->setTitle("Piechart----"+ui->comboPieDataCategories->currentText());
+    chart->legend()->setVisible(true);
+    chart->legend()->setAlignment(Qt::AlignRight);
 }
 
 void MainWindow::iniStackedBar()
@@ -242,5 +344,21 @@ void MainWindow::on_itemChanged(QStandardItem *item)
 void MainWindow::on_btnRefreshData_clicked()
 {
     buildBarChart();
+}
+
+
+void MainWindow::on_btnRefreashPieData_clicked()
+{
+    buildPieChart();
+}
+
+void MainWindow::on_PieSliceHighlight(bool show)
+{
+    // 鼠标移入、移出时发射 hovered()信号，动态设置exploded效果
+    QPieSlice *slice = qobject_cast<QPieSlice*>(sender());
+    if (slice)
+    {
+        slice->setExploded(show);
+    }
 }
 
