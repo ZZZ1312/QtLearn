@@ -2,14 +2,19 @@
 #include <QTime>
 #include <QRandomGenerator64>
 
-DiceThread::DiceThread()
-    :m_seq(0),
+DiceThread::DiceThread() try:
+    m_seq(0),
     m_diceValue(0),
     m_paused(true),
     m_stop(false)
 {
 
+}catch (const std::exception &e)
+{
+
+    throw e;
 }
+
 
 void DiceThread::run()
 {
@@ -19,10 +24,9 @@ void DiceThread::run()
     {
         if (!m_paused)
         {
-            mutex.lock();
+            QMutexLocker<QMutex> locker(&mutex);
             m_diceValue = QRandomGenerator64::global()->bounded(1, 7);
             m_seq++;
-            mutex.unlock();
         }
         msleep(500);
     }
@@ -48,7 +52,7 @@ bool DiceThread::diceValue(int *seq, int *diceValue)
     if (mutex.tryLock())
     {
         *seq = m_seq;
-        *diceValue= m_diceValue;
+        *diceValue = m_diceValue;
         mutex.unlock();
         return true;
     }
